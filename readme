@@ -32,7 +32,7 @@ Download the ONNX license-plate detector and save it as
 
     https://huggingface.co/Topurrra/rtdetr-license-plate-detection-onnx
 
-To use another file, set `ANPR_MODEL_PATH` or enter its path in the app. The
+To use another file, set `ANPR_MODEL_PATH` before starting the app. The
 detector expects a fixed `1x3x640x640` RGB input named `pixel_values` and
 outputs `logits` and `pred_boxes`, as exported by the model above.
 

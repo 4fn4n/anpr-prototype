@@ -67,7 +67,7 @@ BANNER_HTML = """
 
 INTRO_HTML = """
 <h1>ANPR Prototype</h1>
-<p class="intro">Upload an image and run plate detection followed by OCR. Provide a compatible ONNX license-plate detector.</p>
+<p class="intro">Upload an image and run plate detection followed by OCR. Uses the bundled ONNX license-plate detector.</p>
 """
 
 STEP_ONE_HTML = """
@@ -75,7 +75,6 @@ STEP_ONE_HTML = """
   <h2>Step 1: Prepare your image</h2>
   <ul>
     <li>Upload a clear photo containing one or more license plates.</li>
-    <li>Enter the path to your ONNX license-plate detector.</li>
     <li>Click <strong>Analyze</strong> to detect plates and read their text.</li>
     <li class="eg">Tip: well-lit, front-facing plates give the best OCR results.</li>
   </ul>
@@ -101,13 +100,13 @@ RESULTS_HEADING_HTML = """
 
 HELP_HTML = """
 <p class="help">Need a detector model?</p>
-<p class="sup">Use an ONNX model trained to detect license plates, then set <strong>ANPR_MODEL_PATH</strong> or paste its path above. A generic pretrained object detector will not work.</p>
+<p class="sup">Set <strong>ANPR_MODEL_PATH</strong> to an ONNX model trained to detect license plates before starting the app. A generic pretrained object detector will not work.</p>
 """
 
 INITIAL_RESULTS_HTML = '<p class="muted">No analysis has been run yet.</p>'
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=1)
 def get_pipeline(weights_path: str) -> ANPRPipeline:
     return ANPRPipeline(weights_path)
 
@@ -131,21 +130,12 @@ def format_results(rows: list[dict[str, object]]) -> str:
     return "".join(parts)
 
 
-def analyze_image(
-    image: np.ndarray | None, weights_path: str
-) -> tuple[np.ndarray | None, str]:
+def analyze_image(image: np.ndarray | None) -> tuple[np.ndarray | None, str]:
     if image is None:
         raise gr.Error("Upload an image to analyze.")
-    if not weights_path.strip():
-        raise gr.Error("Enter the path to your ONNX license-plate detector.")
-
-    model_path = Path(weights_path.strip()).expanduser()
-    if not model_path.is_absolute():
-        model_path = PROJECT_ROOT / model_path
-    model_path = model_path.resolve()
 
     try:
-        pipeline = get_pipeline(str(model_path))
+        pipeline = get_pipeline(DEFAULT_MODEL_PATH)
         image_bgr = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
         results = pipeline.process(image_bgr)
     except (FileNotFoundError, ValueError) as error:
@@ -189,11 +179,6 @@ with gr.Blocks(css=CSS, js=DARK_MODE_JS, title="ANPR Prototype", analytics_enabl
             with gr.Column(elem_classes=["left-col"]):
                 gr.HTML(STEP_ONE_HTML)
                 image_input = gr.Image(label="Input image", type="numpy")
-                weights_input = gr.Textbox(
-                    label="Detector model path (.onnx)",
-                    value=DEFAULT_MODEL_PATH,
-                    placeholder="models/license-plate.onnx",
-                )
                 analyze_button = gr.Button(
                     "Analyze", variant="primary", elem_classes=["analyze-btn"]
                 )
@@ -213,7 +198,7 @@ with gr.Blocks(css=CSS, js=DARK_MODE_JS, title="ANPR Prototype", analytics_enabl
 
         analyze_button.click(
             analyze_image,
-            inputs=[image_input, weights_input],
+            inputs=[image_input],
             outputs=[image_output, results_output],
         )
 

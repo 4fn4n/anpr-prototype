@@ -19,14 +19,13 @@ detection and OCR, and what is cached between requests.
 2. Startup flow
 ---------------
 
-1. `python app.py` runs `app.py:222` (`demo.launch()`).
+1. `python app.py` runs `app.py:207` (`demo.launch()`).
 2. Module import builds the CSS, HTML strings, and `DEFAULT_MODEL_PATH`.
    `ANPR_MODEL_PATH` overrides the default `models/license-plate.onnx`.
-3. `with gr.Blocks(...)` at `app.py:182` creates the UI: image input, model
-   path textbox, Analyze button, annotated image output, and HTML result area.
-4. The Analyze button is wired to `analyze_image` (`app.py:134`) with
-   `[image_input, weights_input]` as inputs and
-   `[image_output, results_output]` as outputs.
+3. `with gr.Blocks(...)` at `app.py:172` creates the UI: image input, Analyze
+   button, annotated image output, and HTML result area.
+4. The Analyze button is wired to `analyze_image` (`app.py:133`) with
+   `[image_input]` as input and `[image_output, results_output]` as outputs.
 5. Gradio serves the app on `http://127.0.0.1:7860`. No model is loaded yet:
    the detector and OCR engine are created lazily on the first Analyze click.
 
@@ -34,18 +33,16 @@ detection and OCR, and what is cached between requests.
 ---------------
 
 1. **Receive input.** Gradio passes the uploaded image as an RGB NumPy array
-   (`type="numpy"`) and the model path string to `analyze_image`.
-2. **Validate.** `app.py:134` raises `gr.Error` if the image is missing or the
-   path is blank. Relative paths are resolved against the project root; `~` is
-   expanded.
-3. **Get pipeline.** `get_pipeline()` (`app.py:111`) is an `lru_cache` of size
-   2. On the first call for a path it constructs `ANPRPipeline`
+   (`type="numpy"`) to `analyze_image`.
+2. **Validate.** `app.py:133` raises `gr.Error` if the image is missing.
+3. **Get pipeline.** `get_pipeline()` (`app.py:109`) is an `lru_cache` of size
+   1 keyed by `DEFAULT_MODEL_PATH`. The first call constructs `ANPRPipeline`
    (`src/pipeline.py:23`), which constructs:
    - `LicensePlateDetector` (`src/detector.py:20`): loads the `.onnx` file with
      `onnxruntime.InferenceSession` on `CPUExecutionProvider`.
    - `PlateTextRecognizer` (`src/ocr.py:39`): constructs `PaddleOCR` with
      `use_angle_cls=True, lang="en"`, downloading model files if needed.
-   Later requests with the same path reuse the cached pipeline.
+   Later requests reuse the cached pipeline.
 4. **Convert color.** The RGB image is converted to BGR with `cv2.cvtColor`
    because the detector and OpenCV drawing code expect BGR.
 5. **Detect.** `ANPRPipeline.process()` (`src/pipeline.py:34`) calls
@@ -91,8 +88,10 @@ detection and OCR, and what is cached between requests.
 5. Caching and first run
 ------------------------
 
-- The pipeline cache (`lru_cache(maxsize=2)`) holds at most two model paths.
-  Switching paths evicts the least recently used pipeline.
+- The pipeline cache (`lru_cache(maxsize=1)`) holds the single pipeline for
+  `DEFAULT_MODEL_PATH`.
+- Changing `ANPR_MODEL_PATH` requires restarting the app because it is read at
+  import time.
 - First Analyze click is slow: ONNX model load plus PaddleOCR model download
   into `~/.paddleocr/`. Later clicks reuse loaded models in the same process.
 - Restarting the app clears the in-memory cache; downloaded files remain.
@@ -103,7 +102,6 @@ detection and OCR, and what is cached between requests.
 | Condition | Behavior |
 | --- | --- |
 | No uploaded image | `gr.Error("Upload an image to analyze.")` |
-| Blank model path | `gr.Error("Enter the path to your ONNX license-plate detector.")` |
 | Model file missing | `FileNotFoundError` from the detector, converted to `gr.Error` |
 | Unreadable / wrong model | `ValueError` from the detector, converted to `gr.Error` |
 | No plates detected | HTML message: "No plates were detected in this image." |
@@ -120,9 +118,9 @@ sequenceDiagram
     participant D as ONNX detector
     participant O as PaddleOCR
 
-    U->>G: Upload image + model path, click Analyze
-    G->>G: Validate input, resolve path
-    G->>P: get_pipeline(path) - cached
+    U->>G: Upload image, click Analyze
+    G->>G: Validate input
+    G->>P: get_pipeline(DEFAULT_MODEL_PATH) - cached
     P->>D: Load ONNX model (once)
     P->>O: Construct PaddleOCR (once)
     G->>P: process(BGR image)
@@ -147,4 +145,4 @@ sequenceDiagram
 | `INPUT_SIZE=(640,640)` | `src/detector.py:23` | ONNX model input resolution |
 | `preprocess_crop` height 160 | `src/ocr.py:29` | OCR crop upscale target |
 | `use_angle_cls=True` | `src/ocr.py:43` | Enables PaddleOCR angle classification |
-| Pipeline cache size 2 | `app.py:110` | Number of model paths kept in memory |
+| Pipeline cache size 1 | `app.py:109` | Cached pipelines kept in memory (single fixed model) |
