@@ -1,9 +1,59 @@
-anpr-prototype/
-├── data/               # Sample test images and short videos
-├── models/             # Downloaded YOLO weights (.pt)
-├── src/
-│   ├── detector.py     # YOLO plate bounding box detection
-│   ├── ocr.py          # Crop preprocessing + PaddleOCR/EasyOCR
-│   └── pipeline.py     # Combines detection -> crop -> OCR -> regex cleanup
-├── app.py              # Streamlit or Gradio demo interface
-└── requirements.txt    # Pinned dependencies (ultralytics, opencv-python, etc.)
+ANPR prototype
+==============
+
+This project detects license plates with an Apache-2.0 ONNX model and
+recognizes the characters in each detected crop with PaddleOCR. The Gradio
+interface runs locally and accepts image files.
+
+Project layout
+--------------
+
+    data/               Sample test images and short videos
+    models/             ONNX detector weights (not committed)
+    src/detector.py     ONNX license-plate bounding-box detection
+    src/ocr.py          Plate crop preprocessing and PaddleOCR
+    src/pipeline.py     Detection-to-OCR pipeline
+    app.py              Gradio demo interface
+    requirements.txt    Pinned Python dependencies
+
+Setup
+-----
+
+Use Python 3.10, create and activate a virtual environment, then install the
+dependencies:
+
+    py -3.10 -m venv .venv
+    .venv\Scripts\activate
+    python -m pip install --upgrade pip
+    pip install -r requirements.txt
+
+Download the ONNX license-plate detector and save it as
+`models/license-plate.onnx`:
+
+    https://huggingface.co/Topurrra/rtdetr-license-plate-detection-onnx
+
+To use another file, set `ANPR_MODEL_PATH` or enter its path in the app. The
+detector expects a fixed `1x3x640x640` RGB input named `pixel_values` and
+outputs `logits` and `pred_boxes`, as exported by the model above.
+
+Run
+---
+
+    python app.py
+
+Open the local URL printed by Gradio, upload an image, and run the detector.
+The app annotates each detected plate and returns recognized text, confidence
+scores, and bounding boxes. The detector reports a clear error if the model
+file is missing; a generic pretrained object detector does not replace
+plate-specific weights.
+
+The normalized OCR output removes spaces and punctuation and converts letters
+to uppercase. It does not apply country-specific plate-format validation.
+
+Licensing
+---------
+
+The project code is proprietary; see `LICENSE`. All third-party runtime
+dependencies and the bundled detector model are permissively licensed
+(Apache-2.0, BSD, MIT) - see `THIRD_PARTY_NOTICES.md`. No AGPL-licensed code is
+used at runtime, so the app can be sold or deployed as a closed-source product.

@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment variables and local secrets
+.env
+.env.*
+!.env.example
+
+# Downloaded model weights
+models/*.pt
+models/*.onnx
+
+# Tool and editor files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

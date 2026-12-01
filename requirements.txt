@@ -1,1 +1,7 @@
-# Add pinned project dependencies here.
+gradio==5.23.1
+numpy==1.26.4
+onnxruntime==1.20.1
+opencv-python==4.10.0.84
+opencv-contrib-python==4.10.0.84
+paddleocr==2.10.0
+paddlepaddle==2.6.2
