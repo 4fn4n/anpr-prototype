@@ -1,0 +1,9 @@
+anpr-prototype/
+├── data/               # Sample test images and short videos
+├── models/             # Downloaded YOLO weights (.pt)
+├── src/
+│   ├── detector.py     # YOLO plate bounding box detection
+│   ├── ocr.py          # Crop preprocessing + PaddleOCR/EasyOCR
+│   └── pipeline.py     # Combines detection -> crop -> OCR -> regex cleanup
+├── app.py              # Streamlit or Gradio demo interface
+└── requirements.txt    # Pinned dependencies (ultralytics, opencv-python, etc.)
