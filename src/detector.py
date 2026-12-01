@@ -17,6 +17,22 @@ class PlateDetection:
     crop: np.ndarray
 
 
+def _box_iou(
+    a: tuple[int, int, int, int], b: tuple[int, int, int, int]
+) -> float:
+    """Intersection-over-union for two xyxy boxes."""
+    ax1, ay1, ax2, ay2 = a
+    bx1, by1, bx2, by2 = b
+    inter_w = max(0, min(ax2, bx2) - max(ax1, bx1))
+    inter_h = max(0, min(ay2, by2) - max(ay1, by1))
+    inter_area = inter_w * inter_h
+    if inter_area == 0:
+        return 0.0
+    area_a = (ax2 - ax1) * (ay2 - ay1)
+    area_b = (bx2 - bx1) * (by2 - by1)
+    return inter_area / (area_a + area_b - inter_area)
+
+
 class LicensePlateDetector:
     """Detect license plates with an ONNX model via ONNX Runtime."""
 
@@ -26,12 +42,15 @@ class LicensePlateDetector:
         self,
         weights_path: str | Path,
         confidence_threshold: float = 0.05,
-        max_detections: int = 5,
+        max_detections: int | None = None,
+        nms_iou_threshold: float | None = 0.5,
     ) -> None:
         if not 0.0 <= confidence_threshold <= 1.0:
             raise ValueError("confidence_threshold must be between 0 and 1.")
-        if max_detections < 1:
-            raise ValueError("max_detections must be at least 1.")
+        if max_detections is not None and max_detections < 1:
+            raise ValueError("max_detections must be at least 1 when set.")
+        if nms_iou_threshold is not None and not 0.0 <= nms_iou_threshold <= 1.0:
+            raise ValueError("nms_iou_threshold must be between 0 and 1 when set.")
 
         weights = Path(weights_path).expanduser()
         if not weights.is_file():
@@ -48,7 +67,8 @@ class LicensePlateDetector:
             raise ValueError(f"Could not load ONNX detector: {weights}. {error}") from error
 
         self.confidence_threshold = confidence_threshold
-        self.max_detections = max_detections
+        self.max_detections = max_detections  # None keeps all thresholded candidates.
+        self.nms_iou_threshold = nms_iou_threshold
 
     def detect(self, image: np.ndarray) -> list[PlateDetection]:
         """Return detected plate boxes and their crops from a BGR image."""
@@ -67,12 +87,10 @@ class LicensePlateDetector:
         logits, boxes = self.session.run(None, {"pixel_values": pixel_values})
         scores = 1.0 / (1.0 + np.exp(-logits[0, :, 0]))
 
-        detections: list[PlateDetection] = []
+        candidates: list[tuple[tuple[int, int, int, int], float]] = []
         for index in np.argsort(scores)[::-1]:
             score = float(scores[index])
             if score < self.confidence_threshold:
-                break
-            if len(detections) >= self.max_detections:
                 break
 
             cx, cy, box_width, box_height = (float(v) for v in boxes[0, index])
@@ -82,13 +100,27 @@ class LicensePlateDetector:
             bottom = max(0, min(height, round((cy + box_height / 2) * height)))
             if left >= right or top >= bottom:
                 continue
+            candidates.append(((left, top, right, bottom), score))
 
-            detections.append(
-                PlateDetection(
-                    box=(left, top, right, bottom),
-                    confidence=score,
-                    crop=image[top:bottom, left:right].copy(),
-                )
+        selected: list[tuple[tuple[int, int, int, int], float]] = []
+        for box, score in candidates:
+            if self.nms_iou_threshold is not None and any(
+                _box_iou(box, kept_box) > self.nms_iou_threshold
+                for kept_box, _ in selected
+            ):
+                continue
+            selected.append((box, score))
+            if (
+                self.max_detections is not None
+                and len(selected) >= self.max_detections
+            ):
+                break
+
+        return [
+            PlateDetection(
+                box=box,
+                confidence=score,
+                crop=image[box[1]:box[3], box[0]:box[2]].copy(),
             )
-
-        return detections
+            for box, score in selected
+        ]

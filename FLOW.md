@@ -46,15 +46,17 @@ detection and OCR, and what is cached between requests.
 4. **Convert color.** The RGB image is converted to BGR with `cv2.cvtColor`
    because the detector and OpenCV drawing code expect BGR.
 5. **Detect.** `ANPRPipeline.process()` (`src/pipeline.py:34`) calls
-   `LicensePlateDetector.detect()` (`src/detector.py:53`):
+   `LicensePlateDetector.detect()` (`src/detector.py:73`):
    - Validate a non-empty 3-channel BGR image.
    - BGR to RGB, resize to `640x640`, divide by 255, transpose to
      `1x3x640x640` float32.
    - Run ONNX Runtime: outputs `logits [1,300,1]` and `pred_boxes [1,300,4]`.
-   - Apply sigmoid to logits for confidence scores, sort descending, keep
-     scores >= `0.05`, and stop after `max_detections=5`.
+   - Apply sigmoid to logits for confidence scores, sort descending, and keep
+     every score >= `0.05`; there is no fixed detection cap.
    - Decode each normalized `(cx, cy, w, h)` into pixel `(left, top, right,
-     bottom)`, clamp to image bounds, and crop the plate region.
+     bottom)` and clamp to image bounds.
+   - Suppress boxes with IoU > `0.5` against a higher-scoring kept box, then
+     crop the plate region.
 6. **Recognize.** For each crop, `PlateTextRecognizer.recognize()`
    (`src/ocr.py:45`) runs:
    - `preprocess_crop()` (`src/ocr.py:20`): BGR to grayscale, scale so height
@@ -140,9 +142,10 @@ sequenceDiagram
 
 | Setting | Location | Effect |
 | --- | --- | --- |
-| `confidence_threshold=0.05` | `src/pipeline.py:29`, `src/detector.py:28` | Minimum sigmoid score for a plate box |
-| `max_detections=5` | `src/detector.py:29` | Upper bound on plates returned per image |
-| `INPUT_SIZE=(640,640)` | `src/detector.py:23` | ONNX model input resolution |
+| `confidence_threshold=0.05` | `src/pipeline.py:29`, `src/detector.py:44` | Minimum sigmoid score for a plate box |
+| `max_detections=None` | `src/detector.py:45` | No cap; every candidate above the confidence threshold is returned |
+| `nms_iou_threshold=0.5` | `src/detector.py:46` | Drop boxes whose IoU with a kept box exceeds this value |
+| `INPUT_SIZE=(640,640)` | `src/detector.py:39` | ONNX model input resolution |
 | `preprocess_crop` height 160 | `src/ocr.py:29` | OCR crop upscale target |
 | `use_angle_cls=True` | `src/ocr.py:43` | Enables PaddleOCR angle classification |
 | Pipeline cache size 1 | `app.py:109` | Cached pipelines kept in memory (single fixed model) |
