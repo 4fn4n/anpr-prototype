@@ -22,12 +22,26 @@ Runtime dependencies
 Model weights
 -------------
 
+- `models/yolox_plates_s.onnx`: YOLOX-S license-plate detector from
+  https://huggingface.co/autolane/yolox-s-alpr - Apache-2.0. Fine-tuned from
+  the COCO `yolox_s.pth` weights on the Autolane US license-plate dataset.
+- `models/vehicle_detector.onnx`: COCO YOLOX-S vehicle detector from
+  https://huggingface.co/hr16/yolox-onnx - Apache-2.0 (reupload of the
+  Megvii-BaseDetection/YOLOX ONNX export).
 - `models/license-plate.onnx`: RT-DETRv2 license-plate detector from
   https://huggingface.co/Topurrra/rtdetr-license-plate-detection-onnx -
   Apache-2.0 (fine-tuned from PekingU/rtdetr_v2_r18vd, also Apache-2.0).
+  Kept for reference; no longer used by default.
 - PaddleOCR downloads its detection, recognition, and angle-classification
   models on first use into `~/.paddleocr`. Those models are distributed by
   PaddleOCR under Apache-2.0.
 
 No AGPL-licensed component is used at runtime. Ultralytics, which is
 AGPL-3.0, was removed from the runtime dependencies.
+
+Optional local LLM
+------------------
+
+When `ANPR_LLM_ENABLED=1`, vehicle crops are sent to a locally running Ollama
+server. The model is not bundled with this project. The default
+`qwen2.5vl:7b` weights are Apache-2.0. No images leave the machine.

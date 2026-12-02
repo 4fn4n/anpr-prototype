@@ -1,18 +1,21 @@
-ANPR prototype
-==============
+Vehicle understanding prototype
+===============================
 
-This project detects license plates with an Apache-2.0 ONNX model and
-recognizes the characters in each detected crop with PaddleOCR. The Gradio
-interface runs locally and accepts image files.
+This project detects vehicles with a COCO-trained YOLOX ONNX model and gathers
+details for each one: type, colour and model hints from an optional local LLM,
+plus a license plate when one can be read. Plate reading is optional, not the
+goal. The Gradio interface runs locally and accepts image files.
 
 Project layout
 --------------
 
     data/               Sample test images and short videos
     models/             ONNX detector weights (not committed)
-    src/detector.py     ONNX license-plate bounding-box detection
+    src/vehicle_detector.py  COCO YOLOX vehicle detection
+    src/llm.py          Ollama vision client for vehicle details
+    src/detector.py     YOLOX ONNX license-plate detection (optional)
     src/ocr.py          Plate crop preprocessing and PaddleOCR
-    src/pipeline.py     Detection-to-OCR pipeline
+    src/pipeline.py     Vehicle-first pipeline with optional plate/LLM details
     app.py              Gradio demo interface
     requirements.txt    Pinned Python dependencies
 
@@ -27,14 +30,86 @@ dependencies:
     python -m pip install --upgrade pip
     pip install -r requirements.txt
 
-Download the ONNX license-plate detector and save it as
-`models/license-plate.onnx`:
+Download the YOLOX license-plate detector and save it as
+`models/yolox_plates_s.onnx`:
 
-    https://huggingface.co/Topurrra/rtdetr-license-plate-detection-onnx
+    https://huggingface.co/autolane/yolox-s-alpr
+
+The older RT-DETR model (`models/license-plate.onnx`, from
+https://huggingface.co/Topurrra/rtdetr-license-plate-detection-onnx) is kept
+as a reference but is no longer used by default.
 
 To use another file, set `ANPR_MODEL_PATH` before starting the app. The
-detector expects a fixed `1x3x640x640` RGB input named `pixel_values` and
-outputs `logits` and `pred_boxes`, as exported by the model above.
+detector expects a fixed `1x3x640x640` RGB input named `images` with pixel
+values in `0..255` and outputs raw YOLOX predictions `[1, 8400, 6]`.
+
+A COCO-trained YOLOX-S vehicle detector is used to filter plate detections to
+regions that belong to a vehicle. It is saved as `models/vehicle_detector.onnx`:
+
+    https://huggingface.co/hr16/yolox-onnx
+
+Set `ANPR_VEHICLE_MODEL_PATH` to override it. Set it to an empty string to
+disable vehicle gating entirely.
+
+To test OCR dilation, set `ANPR_DILATION_KERNEL` to an odd kernel size such as
+`3`. It defaults to `0` (off), which leaves the current preprocessing
+unchanged. Restart the app after changing it; the sidebar shows the active
+value.
+
+Local LLM details (optional)
+----------------------------
+
+Install [Ollama](https://ollama.com) and pull a vision model:
+
+    ollama pull qwen2.5vl:7b
+
+Then start the app with the LLM enabled:
+
+    $env:ANPR_LLM_ENABLED = "1"
+    $env:ANPR_LLM_MODEL = "qwen2.5vl:7b"
+    $env:ANPR_LLM_URL = "http://localhost:11434"
+    python app.py
+
+Each vehicle crop is sent to Ollama as base64 JPEG with a strict JSON prompt.
+If Ollama is unreachable, details are omitted and the rest of the result still
+works. `ANPR_LLM_MODEL` defaults to `qwen2.5vl:7b` (Apache-2.0). No images are
+sent to any cloud service.
+
+Model weights and sources
+-------------------------
+
+All runtime weights are permissively licensed (Apache-2.0). None are committed
+to git; download them into `models/`.
+
+| Local file | Model | Source | Direct download | License |
+| --- | --- | --- | --- | --- |
+| `models/yolox_plates_s.onnx` | YOLOX-S, 1 class (`license_plate`), 640x640, FP32 ONNX | [autolane/yolox-s-alpr](https://huggingface.co/autolane/yolox-s-alpr) | [yolox_plates_s.onnx](https://huggingface.co/autolane/yolox-s-alpr/resolve/main/yolox_plates_s.onnx) | Apache-2.0 |
+| `models/vehicle_detector.onnx` | YOLOX-S COCO, 80 classes, 640x640, FP32 ONNX | [hr16/yolox-onnx](https://huggingface.co/hr16/yolox-onnx) | [yolox_s.onnx](https://huggingface.co/hr16/yolox-onnx/resolve/main/yolox_s.onnx) | Apache-2.0 |
+| `models/license-plate.onnx` | RT-DETRv2 plate detector (reference only, not used by default) | [Topurrra/rtdetr-license-plate-detection-onnx](https://huggingface.co/Topurrra/rtdetr-license-plate-detection-onnx) | [plate_rtdetr.onnx](https://huggingface.co/Topurrra/rtdetr-license-plate-detection-onnx/resolve/main/plate_rtdetr.onnx) | Apache-2.0 |
+
+Provenance:
+
+- Plate model: fine-tuned from COCO `yolox_s.pth` on about 20k US license
+  plates from `Autolane/us-license-plates`; training code is at
+  [Autolane/alpr-finetuning](https://github.com/Autolane/alpr-finetuning).
+- Vehicle model: reupload of the official
+  [Megvii-BaseDetection/YOLOX](https://github.com/Megvii-BaseDetection/YOLOX)
+  ONNX export, trained on COCO.
+- RT-DETR model: fine-tuned from
+  [PekingU/rtdetr_v2_r18vd](https://huggingface.co/PekingU/rtdetr_v2_r18vd).
+- PaddleOCR recognition/detection/classification models are downloaded
+  automatically into `~/.paddleocr/` on first use from
+  [PaddlePaddle/PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)
+  (Apache-2.0).
+- Planned LLM (not integrated yet): `qwen2.5vl:7b` via Ollama, from
+  [Qwen/Qwen2.5-VL-7B-Instruct](https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct),
+  Apache-2.0.
+
+Verify downloads with SHA-256:
+
+    f9302f8c9a951861cf5e1266951d3962ce299b6636e73fa32032ffe38fe90ee7  models/yolox_plates_s.onnx
+    c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063  models/vehicle_detector.onnx
+    50f9bf9d7eaa97ade59063ba608107203d0575a84c0fb27e0ebf3bab6f594366  models/license-plate.onnx
 
 Run
 ---
@@ -42,18 +117,18 @@ Run
     python app.py
 
 Open the local URL printed by Gradio, upload an image, and run the detector.
-The app annotates each detected plate and returns recognized text, confidence
-scores, and bounding boxes. The detector reports a clear error if the model
-file is missing; a generic pretrained object detector does not replace
-plate-specific weights.
+Each detected vehicle becomes a card with its type, colour, model hint, and a
+plate when one is readable. The app reports a clear error if the vehicle model
+is missing. Set `ANPR_MODEL_PATH=""` to skip plate reading entirely.
 
-The normalized OCR output removes spaces and punctuation and converts letters
-to uppercase. It does not apply country-specific plate-format validation.
+Plate text is normalized by removing spaces and punctuation and converting
+letters to uppercase. It does not apply country-specific plate-format
+validation. LLM plate hints are descriptions, not verified reads.
 
 Licensing
 ---------
 
 The project code is proprietary; see `LICENSE`. All third-party runtime
-dependencies and the bundled detector model are permissively licensed
+dependencies and the bundled detector models are permissively licensed
 (Apache-2.0, BSD, MIT) - see `THIRD_PARTY_NOTICES.md`. No AGPL-licensed code is
 used at runtime, so the app can be sold or deployed as a closed-source product.

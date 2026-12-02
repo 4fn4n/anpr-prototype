@@ -17,6 +17,9 @@ env/
 models/*.pt
 models/*.onnx
 
+# Data files
+data/
+
 # Tool and editor files
 .vscode/
 .idea/
