@@ -33,6 +33,10 @@ class AnalyzeResponse(BaseModel):
     vehicles: list[VehicleResponse]
 
 
+class AnalyzeTestResponse(AnalyzeResponse):
+    annotated_image: str
+
+
 class HealthResponse(BaseModel):
     status: str
     llm_enabled: bool

@@ -14,7 +14,7 @@ Project layout
     src/main.py         FastAPI application entry point
     src/config.py       Environment and .env settings
     src/schemas.py      Pydantic response models
-    src/api/routes.py   HTTP endpoints (/health, /analyze)
+    src/api/routes.py   HTTP endpoints (/health, /analyze, /analyze-test)
     src/core/           Detection, OCR, LLM client, and pipeline
     requirements.txt    Pinned Python dependencies
 
@@ -28,6 +28,7 @@ dependencies:
     .venv\Scripts\activate
     python -m pip install --upgrade pip
     pip install -r requirements.txt
+    uvicorn src.main:app --reload --port 8000
 
 Download the YOLOX license-plate detector and save it as
 `models/yolox_plates_s.onnx`:
@@ -135,6 +136,7 @@ Interactive docs are at http://127.0.0.1:8000/docs. Endpoints:
 | --- | --- | --- |
 | `GET` | `/health` | Status, whether LLM and plate stages are enabled, startup error |
 | `POST` | `/analyze` | Multipart image upload; returns JSON vehicles with optional details and plate |
+| `POST` | `/analyze-test` | Same as `/analyze` plus `annotated_image` as a base64 JPEG data URI |
 
 Example:
 

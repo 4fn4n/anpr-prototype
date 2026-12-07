@@ -19,6 +19,7 @@ request moves through the pipeline.
 | `src/core/ocr.py` | Plate crop preprocessing and PaddleOCR recognition |
 | `src/core/llm.py` | Optional Ollama vision client for vehicle details |
 | `src/core/pipeline.py` | Vehicle-first pipeline combining the above |
+| `src/core/annotation.py` | Draw boxes and encode images for `/analyze-test` |
 | `models/vehicle_detector.onnx` | COCO YOLOX-S vehicle weights (Apache-2.0) |
 | `models/yolox_plates_s.onnx` | Optional plate detector weights (Apache-2.0) |
 | `~/.paddleocr/` | PaddleOCR models, downloaded on first use |
@@ -58,6 +59,9 @@ request moves through the pipeline.
    JPEG with a strict JSON prompt. Failures return `None`.
 8. **Respond.** Results are mapped to Pydantic models and returned as JSON:
    `{"count": N, "vehicles": [{box, vehicle_type, type_confidence, details?, plate?}]}`.
+   `POST /analyze-test` runs the same flow, then draws the boxes with
+   `annotate()` and adds `annotated_image` as a base64 JPEG data URI
+   (`encode_data_uri`, quality 85).
 
 4. Data formats
 ---------------

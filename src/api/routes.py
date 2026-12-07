@@ -8,10 +8,12 @@ import numpy as np
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from src.config import settings
+from src.core.annotation import annotate, encode_data_uri
 from src.core.llm import OllamaVehicleDescriber
 from src.core.pipeline import VehiclePipeline, VehicleResult
 from src.schemas import (
     AnalyzeResponse,
+    AnalyzeTestResponse,
     DetailsResponse,
     HealthResponse,
     PlateResponse,
@@ -68,8 +70,7 @@ def health() -> HealthResponse:
     )
 
 
-@router.post("/analyze", response_model=AnalyzeResponse)
-def analyze(file: Annotated[UploadFile, File()]) -> AnalyzeResponse:
+def _run_pipeline(file: UploadFile) -> tuple[np.ndarray, list[VehicleResult]]:
     data = file.file.read()
     if not data:
         raise HTTPException(status_code=400, detail="Empty upload.")
@@ -89,9 +90,26 @@ def analyze(file: Annotated[UploadFile, File()]) -> AnalyzeResponse:
             results = pipeline.process(image)
     except (FileNotFoundError, ValueError) as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+    return image, results
 
+
+@router.post("/analyze", response_model=AnalyzeResponse)
+def analyze(file: Annotated[UploadFile, File()]) -> AnalyzeResponse:
+    _, results = _run_pipeline(file)
     vehicles = [_to_response(result) for result in results]
     return AnalyzeResponse(count=len(vehicles), vehicles=vehicles)
+
+
+@router.post("/analyze-test", response_model=AnalyzeTestResponse)
+def analyze_test(file: Annotated[UploadFile, File()]) -> AnalyzeTestResponse:
+    image, results = _run_pipeline(file)
+    vehicles = [_to_response(result) for result in results]
+    annotated = annotate(image, results)
+    return AnalyzeTestResponse(
+        count=len(vehicles),
+        vehicles=vehicles,
+        annotated_image=encode_data_uri(annotated),
+    )
 
 
 def _to_response(result: VehicleResult) -> VehicleResponse:
