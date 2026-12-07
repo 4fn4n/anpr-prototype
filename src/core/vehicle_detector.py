@@ -1,4 +1,4 @@
-"""YOLOX ONNX-based vehicle detection for plate-to-vehicle association."""
+﻿"""YOLOX ONNX-based vehicle detection for plate-to-vehicle association."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 
-from src.detector import _box_iou, _letterbox, _make_grids
+from .yolox import box_iou, letterbox, make_grids
 
 VEHICLE_CLASSES = {2: "car", 3: "motorcycle", 5: "bus", 7: "truck"}
 
@@ -52,7 +52,7 @@ class VehicleDetector:
             ) from error
 
         self.input_name = self.session.get_inputs()[0].name
-        self.grids, self.expanded_strides = _make_grids(self.INPUT_SIZE[0])
+        self.grids, self.expanded_strides = make_grids(self.INPUT_SIZE[0])
         self.confidence_threshold = confidence_threshold
         self.nms_iou_threshold = nms_iou_threshold
 
@@ -67,7 +67,7 @@ class VehicleDetector:
             raise ValueError("Expected a non-empty three-channel BGR image.")
         height, width = image.shape[:2]
 
-        canvas, scale, pad_x, pad_y = _letterbox(image, self.INPUT_SIZE[0])
+        canvas, scale, pad_x, pad_y = letterbox(image, self.INPUT_SIZE[0])
         rgb = cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB)
         tensor = np.transpose(rgb.astype(np.float32), (2, 0, 1))[None]
         output = self.session.run(None, {self.input_name: tensor})[0][0]
@@ -100,7 +100,7 @@ class VehicleDetector:
         selected: list[tuple[tuple[int, int, int, int], float, str]] = []
         for box, score, label in candidates:
             if any(
-                _box_iou(box, kept_box) > self.nms_iou_threshold
+                box_iou(box, kept_box) > self.nms_iou_threshold
                 for kept_box, _, _ in selected
             ):
                 continue
@@ -118,3 +118,4 @@ class VehicleDetector:
                 )
             )
         return vehicles
+

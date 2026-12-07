@@ -7,7 +7,11 @@ its own license; this notice does not grant any additional rights.
 Runtime dependencies
 --------------------
 
-- Gradio 5.23.1 - Apache-2.0 - https://github.com/gradio-app/gradio
+- FastAPI 0.162.5 - MIT - https://github.com/fastapi/fastapi
+- Uvicorn 0.54.0 - BSD-3-Clause - https://github.com/encode/uvicorn
+- Pydantic 2.14.4 - MIT - https://github.com/pydantic/pydantic
+- python-multipart 0.0.32 - Apache-2.0 - https://github.com/Kludex/python-multipart
+- Requests 2.34.2 - Apache-2.0 - https://github.com/psf/requests
 - NumPy 1.26.4 - BSD-3-Clause - https://numpy.org
 - ONNX Runtime 1.20.1 - MIT - https://github.com/microsoft/onnxruntime
   - coloredlogs - MIT

@@ -5,10 +5,10 @@ from pathlib import Path
 
 import numpy as np
 
-from src.detector import LicensePlateDetector
-from src.llm import OllamaVehicleDescriber, VehicleDetails
-from src.ocr import PlateTextRecognizer
-from src.vehicle_detector import VehicleDetector
+from .llm import OllamaVehicleDescriber, VehicleDetails
+from .ocr import PlateTextRecognizer
+from .plate_detector import LicensePlateDetector
+from .vehicle_detector import VehicleDetector
 
 PLATE_MARGIN = 40
 

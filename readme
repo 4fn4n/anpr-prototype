@@ -1,22 +1,21 @@
-Vehicle understanding prototype
+﻿Vehicle understanding prototype
 ===============================
 
-This project detects vehicles with a COCO-trained YOLOX ONNX model and gathers
-details for each one: type, colour and model hints from an optional local LLM,
-plus a license plate when one can be read. Plate reading is optional, not the
-goal. The Gradio interface runs locally and accepts image files.
+This project exposes a FastAPI backend that detects vehicles with a
+COCO-trained YOLOX ONNX model and gathers details for each one: type, colour
+and model hints from an optional local LLM, plus a license plate when one can
+be read. Plate reading is optional, not the goal.
 
 Project layout
 --------------
 
     data/               Sample test images and short videos
     models/             ONNX detector weights (not committed)
-    src/vehicle_detector.py  COCO YOLOX vehicle detection
-    src/llm.py          Ollama vision client for vehicle details
-    src/detector.py     YOLOX ONNX license-plate detection (optional)
-    src/ocr.py          Plate crop preprocessing and PaddleOCR
-    src/pipeline.py     Vehicle-first pipeline with optional plate/LLM details
-    app.py              Gradio demo interface
+    src/main.py         FastAPI application entry point
+    src/config.py       Environment and .env settings
+    src/schemas.py      Pydantic response models
+    src/api/routes.py   HTTP endpoints (/health, /analyze)
+    src/core/           Detection, OCR, LLM client, and pipeline
     requirements.txt    Pinned Python dependencies
 
 Setup
@@ -43,18 +42,32 @@ To use another file, set `ANPR_MODEL_PATH` before starting the app. The
 detector expects a fixed `1x3x640x640` RGB input named `images` with pixel
 values in `0..255` and outputs raw YOLOX predictions `[1, 8400, 6]`.
 
-A COCO-trained YOLOX-S vehicle detector is used to filter plate detections to
-regions that belong to a vehicle. It is saved as `models/vehicle_detector.onnx`:
+A COCO-trained YOLOX-S vehicle detector is the entry point of the pipeline. It
+is saved as `models/vehicle_detector.onnx`:
 
     https://huggingface.co/hr16/yolox-onnx
 
-Set `ANPR_VEHICLE_MODEL_PATH` to override it. Set it to an empty string to
-disable vehicle gating entirely.
+Set `ANPR_VEHICLE_MODEL_PATH` to override it. `ANPR_VEHICLE_CONFIDENCE`
+(default `0.3`) controls the vehicle detection threshold.
 
 To test OCR dilation, set `ANPR_DILATION_KERNEL` to an odd kernel size such as
 `3`. It defaults to `0` (off), which leaves the current preprocessing
-unchanged. Restart the app after changing it; the sidebar shows the active
-value.
+unchanged.
+
+Configuration
+-------------
+
+Copy `.env.example` to `.env` and edit it to set both common settings:
+
+    Copy-Item .env.example .env
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `ANPR_DILATION_KERNEL` | `0` | OCR dilation: `0` off, try `3` |
+| `ANPR_VEHICLE_CONFIDENCE` | `0.3` | Vehicle threshold: try `0.05` for distant vehicles |
+
+`.env` is loaded at startup; shell environment variables take precedence.
+Restart the server after editing.
 
 Local LLM details (optional)
 ----------------------------
@@ -63,12 +76,12 @@ Install [Ollama](https://ollama.com) and pull a vision model:
 
     ollama pull qwen2.5vl:7b
 
-Then start the app with the LLM enabled:
+Then start the server with the LLM enabled:
 
     $env:ANPR_LLM_ENABLED = "1"
     $env:ANPR_LLM_MODEL = "qwen2.5vl:7b"
     $env:ANPR_LLM_URL = "http://localhost:11434"
-    python app.py
+    .venv\Scripts\python.exe -m uvicorn src.main:app --port 8000
 
 Each vehicle crop is sent to Ollama as base64 JPEG with a strict JSON prompt.
 If Ollama is unreachable, details are omitted and the rest of the result still
@@ -101,9 +114,9 @@ Provenance:
   automatically into `~/.paddleocr/` on first use from
   [PaddlePaddle/PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)
   (Apache-2.0).
-- Planned LLM (not integrated yet): `qwen2.5vl:7b` via Ollama, from
+- LLM details (optional): `qwen2.5vl:7b` via Ollama, from
   [Qwen/Qwen2.5-VL-7B-Instruct](https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct),
-  Apache-2.0.
+  Apache-2.0. Weight files are not bundled.
 
 Verify downloads with SHA-256:
 
@@ -114,16 +127,28 @@ Verify downloads with SHA-256:
 Run
 ---
 
-    python app.py
+    .venv\Scripts\python.exe -m uvicorn src.main:app --host 127.0.0.1 --port 8000
 
-Open the local URL printed by Gradio, upload an image, and run the detector.
-Each detected vehicle becomes a card with its type, colour, model hint, and a
-plate when one is readable. The app reports a clear error if the vehicle model
-is missing. Set `ANPR_MODEL_PATH=""` to skip plate reading entirely.
+Interactive docs are at http://127.0.0.1:8000/docs. Endpoints:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/health` | Status, whether LLM and plate stages are enabled, startup error |
+| `POST` | `/analyze` | Multipart image upload; returns JSON vehicles with optional details and plate |
+
+Example:
+
+    curl.exe -X POST http://127.0.0.1:8000/analyze -F "file=@data/sample_license_plates.jpg"
+
+Each vehicle in the response has a box, type, confidence, optional LLM
+details, and an optional plate. Set `ANPR_MODEL_PATH=""` to skip plate reading
+entirely.
 
 Plate text is normalized by removing spaces and punctuation and converting
 letters to uppercase. It does not apply country-specific plate-format
-validation. LLM plate hints are descriptions, not verified reads.
+validation. LLM plate hints are descriptions, not verified reads. Detection
+quality depends on the model â€” fine-tune the detector on your own frames to
+handle your camera's view, lighting, and vehicle types.
 
 Licensing
 ---------
