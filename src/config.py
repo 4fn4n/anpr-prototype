@@ -22,6 +22,8 @@ class Settings:
 
     model_path: str
     vehicle_model_path: str
+    secondary_vehicle_model_path: str
+    vehicle_mode: str
     dilation_kernel: int
     llm_enabled: bool
     llm_model: str
@@ -36,6 +38,11 @@ settings = Settings(
     vehicle_model_path=os.environ.get(
         "ANPR_VEHICLE_MODEL_PATH", str(PROJECT_ROOT / "models" / "vehicle_detector.onnx")
     ),
+    secondary_vehicle_model_path=os.environ.get(
+        "ANPR_SECONDARY_VEHICLE_MODEL_PATH",
+        str(PROJECT_ROOT / "models" / "vehicle_detector_coco.onnx"),
+    ),
+    vehicle_mode=os.environ.get("ANPR_VEHICLE_MODE", "long"),
     dilation_kernel=int(os.environ.get("ANPR_DILATION_KERNEL", "0")),
     llm_enabled=os.environ.get("ANPR_LLM_ENABLED", "0") == "1",
     llm_model=os.environ.get("ANPR_LLM_MODEL", "qwen2.5vl:7b"),

@@ -1,11 +1,11 @@
 """HTTP routes for the vehicle understanding API."""
 
 import threading
-from typing import Annotated
+from typing import Annotated, Literal
 
 import cv2
 import numpy as np
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 
 from src.config import settings
 from src.core.annotation import annotate, encode_data_uri
@@ -36,6 +36,8 @@ def build_pipeline() -> VehiclePipeline:
         dilation_kernel=settings.dilation_kernel,
         describer=describer,
         vehicle_confidence_threshold=settings.vehicle_confidence,
+        secondary_vehicle_weights_path=settings.secondary_vehicle_model_path or None,
+        vehicle_mode=settings.vehicle_mode,
     )
 
 
@@ -70,7 +72,9 @@ def health() -> HealthResponse:
     )
 
 
-def _run_pipeline(file: UploadFile) -> tuple[np.ndarray, list[VehicleResult]]:
+def _run_pipeline(
+    file: UploadFile, mode: str | None = None
+) -> tuple[np.ndarray, list[VehicleResult]]:
     data = file.file.read()
     if not data:
         raise HTTPException(status_code=400, detail="Empty upload.")
@@ -87,22 +91,34 @@ def _run_pipeline(file: UploadFile) -> tuple[np.ndarray, list[VehicleResult]]:
 
     try:
         with state["lock"]:
-            results = pipeline.process(image)
+            results = pipeline.process(image, mode=mode)
     except (FileNotFoundError, ValueError) as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     return image, results
 
 
 @router.post("/analyze", response_model=AnalyzeResponse)
-def analyze(file: Annotated[UploadFile, File()]) -> AnalyzeResponse:
-    _, results = _run_pipeline(file)
+def analyze(
+    file: Annotated[UploadFile, File()],
+    mode: Annotated[
+        Literal["long", "close", "ensemble"] | None,
+        Query(description="Vehicle detector mode for this call."),
+    ] = None,
+) -> AnalyzeResponse:
+    _, results = _run_pipeline(file, mode)
     vehicles = [_to_response(result) for result in results]
     return AnalyzeResponse(count=len(vehicles), vehicles=vehicles)
 
 
 @router.post("/analyze-test", response_model=AnalyzeTestResponse)
-def analyze_test(file: Annotated[UploadFile, File()]) -> AnalyzeTestResponse:
-    image, results = _run_pipeline(file)
+def analyze_test(
+    file: Annotated[UploadFile, File()],
+    mode: Annotated[
+        Literal["long", "close", "ensemble"] | None,
+        Query(description="Vehicle detector mode for this call."),
+    ] = None,
+) -> AnalyzeTestResponse:
+    image, results = _run_pipeline(file, mode)
     vehicles = [_to_response(result) for result in results]
     annotated = annotate(image, results)
     return AnalyzeTestResponse(

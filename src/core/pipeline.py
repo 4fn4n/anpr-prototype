@@ -61,9 +61,14 @@ class VehiclePipeline:
         dilation_kernel: int = 0,
         describer: OllamaVehicleDescriber | None = None,
         vehicle_confidence_threshold: float = 0.3,
+        secondary_vehicle_weights_path: str | Path | None = None,
+        vehicle_mode: str = "long",
     ) -> None:
         self.vehicle_detector = VehicleDetector(
-            vehicle_weights_path, vehicle_confidence_threshold
+            vehicle_weights_path,
+            vehicle_confidence_threshold,
+            mode=vehicle_mode,
+            secondary_weights=secondary_vehicle_weights_path,
         )
         self.plate_detector = (
             LicensePlateDetector(plate_weights_path)
@@ -73,9 +78,11 @@ class VehiclePipeline:
         self.recognizer = PlateTextRecognizer(dilation_kernel)
         self.describer = describer
 
-    def process(self, image: np.ndarray) -> list[VehicleResult]:
+    def process(
+        self, image: np.ndarray, mode: str | None = None
+    ) -> list[VehicleResult]:
         """Return one result per vehicle, with plate and details when found."""
-        vehicles = self.vehicle_detector.detect(image)
+        vehicles = self.vehicle_detector.detect(image, mode=mode)
         plate_detections = (
             self.plate_detector.detect(image) if self.plate_detector is not None else []
         )
