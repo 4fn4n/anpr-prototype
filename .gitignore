@@ -13,10 +13,6 @@ env/
 .env.*
 !.env.example
 
-# Downloaded model weights
-models/*.pt
-models/*.onnx
-
 # Data files
 data/
 
