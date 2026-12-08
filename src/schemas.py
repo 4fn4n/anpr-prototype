@@ -24,6 +24,7 @@ class VehicleResponse(BaseModel):
     box: list[int]
     vehicle_type: str
     type_confidence: float
+    color: str
     details: DetailsResponse | None = None
     plate: PlateResponse | None = None
 

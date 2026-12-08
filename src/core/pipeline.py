@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .color import dominant_color
 from .llm import OllamaVehicleDescriber, VehicleDetails
 from .ocr import PlateTextRecognizer
 from .plate_detector import LicensePlateDetector
@@ -34,6 +35,7 @@ class VehicleResult:
     crop: np.ndarray
     details: VehicleDetails | None
     plate: PlateResult | None
+    color: str
 
 
 def _plate_inside(
@@ -98,6 +100,7 @@ class VehiclePipeline:
                     crop=vehicle.crop,
                     details=details,
                     plate=plate,
+                    color=dominant_color(vehicle.crop),
                 )
             )
         return results

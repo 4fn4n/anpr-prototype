@@ -117,6 +117,7 @@ def _to_response(result: VehicleResult) -> VehicleResponse:
         box=list(result.box),
         vehicle_type=result.vehicle_type,
         type_confidence=round(result.type_confidence, 4),
+        color=result.color,
         details=(
             DetailsResponse(
                 color=result.details.color,

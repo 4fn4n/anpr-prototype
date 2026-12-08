@@ -20,6 +20,7 @@ request moves through the pipeline.
 | `src/core/llm.py` | Optional Ollama vision client for vehicle details |
 | `src/core/pipeline.py` | Vehicle-first pipeline combining the above |
 | `src/core/annotation.py` | Draw boxes and encode images for `/analyze-test` |
+| `src/core/color.py` | HSV dominant-colour estimation |
 | `models/vehicle_detector.onnx` | COCO YOLOX-S vehicle weights (Apache-2.0) |
 | `models/yolox_plates_s.onnx` | Optional plate detector weights (Apache-2.0) |
 | `~/.paddleocr/` | PaddleOCR models, downloaded on first use |
@@ -55,10 +56,13 @@ request moves through the pipeline.
 6. **Detect plates (optional).** One full-image plate pass; each candidate is
    assigned to the vehicle whose box (plus 40 px margin) contains it. The
    best plate per vehicle is OCR'd.
-7. **Get details (optional).** Each vehicle crop is sent to Ollama as base64
+7. **Colour.** `dominant_color()` converts the centre of each vehicle crop to
+   HSV, weights hue by saturation, and returns a colour name (falling back to
+   black/white/gray when the crop is mostly unsaturated).
+8. **Get details (optional).** Each vehicle crop is sent to Ollama as base64
    JPEG with a strict JSON prompt. Failures return `None`.
-8. **Respond.** Results are mapped to Pydantic models and returned as JSON:
-   `{"count": N, "vehicles": [{box, vehicle_type, type_confidence, details?, plate?}]}`.
+9. **Respond.** Results are mapped to Pydantic models and returned as JSON:
+   `{"count": N, "vehicles": [{box, vehicle_type, type_confidence, color, details?, plate?}]}`.
    `POST /analyze-test` runs the same flow, then draws the boxes with
    `annotate()` and adds `annotated_image` as a base64 JPEG data URI
    (`encode_data_uri`, quality 85).

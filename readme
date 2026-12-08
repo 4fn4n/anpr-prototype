@@ -142,8 +142,9 @@ Example:
 
     curl.exe -X POST http://127.0.0.1:8000/analyze -F "file=@data/sample_license_plates.jpg"
 
-Each vehicle in the response has a box, type, confidence, optional LLM
-details, and an optional plate. Set `ANPR_MODEL_PATH=""` to skip plate reading
+Each vehicle in the response has a box, type, confidence, an HSV-estimated
+colour, optional LLM details, and an optional plate. Set `ANPR_MODEL_PATH=""`
+to skip plate reading
 entirely.
 
 Plate text is normalized by removing spaces and punctuation and converting
